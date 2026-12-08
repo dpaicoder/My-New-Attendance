@@ -1,0 +1,19 @@
+{
+  "id": "./",
+  "name": "Dharmendra Daily Attendance",
+  "short_name": "Dharmendra Attendance",
+  "description": "Daily attendance and salary tracker",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f2f5f8",
+  "theme_color": "#18324b",
+  "icons": [
+    {
+      "src": "icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}

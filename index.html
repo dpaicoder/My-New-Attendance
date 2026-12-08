@@ -1,0 +1,368 @@
+<!DOCTYPE html>
+<html lang="hi">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#18324b">
+  <meta name="description" content="Dharmendra Daily Attendance and Salary Tracker">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icon.svg" type="image/svg+xml">
+  <meta name="mobile-web-app-capable" content="yes">
+  <title>Dharmendra Daily Attendance</title>
+  <style>
+    :root {
+      --navy:#18324b; --blue:#1769aa; --green:#168447; --red:#c93645;
+      --orange:#c87516; --bg:#f2f5f8; --line:#dce3e9; --text:#243342;
+    }
+    * { box-sizing:border-box; }
+    body {
+      margin:0; padding:14px; background:var(--bg); color:var(--text);
+      font-family:system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;
+      -webkit-tap-highlight-color:transparent;
+    }
+    .container {
+      width:min(100%,850px); margin:0 auto; padding:18px;
+      background:#fff; border-radius:16px; box-shadow:0 5px 22px #18324b14;
+    }
+    h1 { margin:0 0 18px; text-align:center; color:var(--navy); font-size:clamp(21px,5vw,28px); }
+    h2 { margin:0 0 12px; color:var(--navy); font-size:17px; }
+    .panel { padding:15px; margin-bottom:16px; border:1px solid var(--line); border-radius:12px; background:#fbfcfd; }
+    .form-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+    .field { min-width:0; }
+    label { display:block; margin-bottom:6px; font-size:13px; font-weight:700; }
+    input,select {
+      width:100%; min-height:44px; padding:10px 11px; border:1px solid #c8d2dc;
+      border-radius:8px; background:#fff; color:var(--text); font-size:16px;
+    }
+    input[readonly] { background:#edf1f5; }
+    .checkline { display:flex; align-items:center; gap:9px; margin-top:12px; font-size:14px; font-weight:600; }
+    .checkline input { width:20px; height:20px; min-height:0; }
+    .checkline label { margin:0; }
+    .buttons { display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:14px 0 18px; }
+    button { min-height:45px; border:0; border-radius:9px; padding:10px 12px; color:white; font-size:15px; font-weight:750; cursor:pointer; touch-action:manipulation; }
+    button:active { transform:scale(.98); }
+    .save { background:var(--green); } .export { background:var(--blue); }
+    .rate-save { width:100%; margin-top:4px; background:#526577; }
+    .summary { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+    .stat { padding:12px 9px; border-radius:10px; background:#edf3f8; text-align:center; font-size:12px; font-weight:700; }
+    .stat strong { display:block; margin-top:5px; color:var(--blue); font-size:20px; overflow-wrap:anywhere; }
+    .stat.salary { background:#eaf6ef; }
+    .stat.salary strong { color:var(--green); font-size:22px; }
+    .table-wrap { width:100%; overflow-x:auto; border:1px solid var(--line); border-radius:10px; }
+    table { width:100%; min-width:650px; border-collapse:collapse; }
+    th,td { padding:11px 10px; border-bottom:1px solid var(--line); text-align:left; font-size:13px; white-space:nowrap; }
+    th { position:sticky; top:0; background:var(--navy); color:#fff; }
+    tr:last-child td { border-bottom:0; }
+    .present { color:var(--green); font-weight:750; } .off { color:var(--orange); font-weight:750; }
+    .absent { color:var(--red); font-weight:750; }
+    .delete { min-height:32px; padding:6px 10px; background:var(--red); font-size:12px; }
+    .empty { padding:18px; text-align:center; color:#667788; }
+    .hint { margin:8px 0 0; color:#637383; font-size:12px; line-height:1.5; }
+    @media (min-width:620px) {
+      body { padding:24px; } .container { padding:25px; }
+      .form-grid { grid-template-columns:repeat(4,minmax(0,1fr)); }
+      .summary { grid-template-columns:repeat(5,minmax(0,1fr)); }
+    }
+    @media (max-width:360px) {
+      body { padding:8px; } .container { padding:12px; }
+      .buttons { grid-template-columns:1fr; }
+    }
+  </style>
+</head>
+<body>
+<main class="container">
+  <h1>Dharmendra Daily Attendance</h1>
+
+  <section class="panel">
+    <h2>💰 Salary Rate Settings</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="dayRate">Per Day Rate (₹)</label>
+        <input type="number" id="dayRate" min="0" step="0.01" inputmode="decimal" placeholder="उदा. 500">
+      </div>
+      <div class="field">
+        <label for="otRate">Per Hour OT Rate (₹)</label>
+        <input type="number" id="otRate" min="0" step="0.01" inputmode="decimal" placeholder="उदा. 80">
+      </div>
+      <div class="field">
+        <label for="saveRatesBtn">Rate Settings</label>
+        <button class="rate-save" id="saveRatesBtn" type="button">Save Rates</button>
+      </div>
+    </div>
+    <div class="checkline">
+      <input type="checkbox" id="paidOff" checked>
+      <label for="paidOff">Weekly Off paid hai (salary mein jodein)</label>
+    </div>
+    <p class="hint">Sunday ko Present mark karne par basic day rate 2x milega. Har din ke OT hours aur OT amount hamesha 2x calculate honge.</p>
+  </section>
+
+  <section class="panel">
+    <h2>📅 Daily Attendance Entry</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="date">Date (Tarikh)</label>
+        <input type="date" id="date">
+      </div>
+      <div class="field">
+        <label for="day">Day (Din)</label>
+        <input type="text" id="day" readonly>
+      </div>
+      <div class="field">
+        <label for="status">Attendance Status</label>
+        <select id="status">
+          <option value="Present">Present</option>
+          <option value="Weekly Off">Weekly Off</option>
+          <option value="Absent">Absent</option>
+        </select>
+      </div>
+      <div class="field">
+        <label for="ot">OT Hours</label>
+        <input type="number" id="ot" value="0" min="0" step="0.5" inputmode="decimal">
+      </div>
+    </div>
+    <div class="buttons">
+      <button class="save" id="saveEntryBtn" type="button">Save Entry</button>
+      <button class="export" id="exportBtn" type="button">Download Excel (CSV)</button>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>📊 Month-wise Salary Dashboard</h2>
+    <div class="form-grid">
+      <div class="field">
+        <label for="filterMonth">Select Month</label>
+        <select id="filterMonth"></select>
+      </div>
+      <div class="field">
+        <label for="filterYear">Select Year</label>
+        <select id="filterYear"></select>
+      </div>
+    </div>
+    <p class="hint">Dashboard aur neeche ki list selected month/year ka data dikhayegi.</p>
+  </section>
+
+  <section class="summary" aria-live="polite">
+    <div class="stat">Present Count <strong id="totalPresent">0</strong></div>
+    <div class="stat">Weekly Off <strong id="totalOff">0</strong></div>
+    <div class="stat">Total OT (Hrs) <strong id="totalOT">0</strong></div>
+    <div class="stat">Basic Salary <strong id="basicSalary">₹0.00</strong></div>
+    <div class="stat">OT Kamai <strong id="otEarnings">₹0.00</strong></div>
+    <div class="stat salary">Total Salary (Basic + OT) <strong id="totalSalary">₹0.00</strong></div>
+  </section>
+
+  <h2>Attendance Records</h2>
+  <div class="table-wrap">
+    <table>
+      <thead><tr>
+        <th>Date</th><th>Day</th><th>Status</th><th>OT (Hrs)</th><th>Basic Kamai</th><th>OT Kamai</th><th>Total Kamai</th><th>Action</th>
+      </tr></thead>
+      <tbody id="recordList"></tbody>
+    </table>
+  </div>
+</main>
+
+<script>
+  const dayNames = ['Sunday','Monday','Tuesday','Wednesday','Thursday','Friday','Saturday'];
+  const monthNames = ['January','February','March','April','May','June','July','August','September','October','November','December'];
+  let records = safeRead('attendanceRecords', []);
+  let rates = safeRead('attendanceRates', {dayRate:0, otRate:0, paidOff:true});
+
+  function safeRead(key, fallback) {
+    try {
+      const value = JSON.parse(localStorage.getItem(key));
+      return value ?? fallback;
+    } catch { return fallback; }
+  }
+  function localDateString(date = new Date()) {
+    const y = date.getFullYear(), m = String(date.getMonth()+1).padStart(2,'0'), d = String(date.getDate()).padStart(2,'0');
+    return `${y}-${m}-${d}`;
+  }
+  function getDayName(dateString) {
+    const [y,m,d] = dateString.split('-').map(Number);
+    return dayNames[new Date(y, m-1, d).getDay()];
+  }
+  function money(value) {
+    return '₹' + Number(value || 0).toLocaleString('en-IN',{minimumFractionDigits:2,maximumFractionDigits:2});
+  }
+  function persistRecords() {
+    localStorage.setItem('attendanceRecords', JSON.stringify(records));
+  }
+  function init() {
+    document.getElementById('date').value = localDateString();
+    document.getElementById('dayRate').value = rates.dayRate || '';
+    document.getElementById('otRate').value = rates.otRate || '';
+    document.getElementById('paidOff').checked = rates.paidOff !== false;
+    buildMonthOptions();
+    buildYearOptions();
+    updateDay();
+    toggleOT();
+    renderTable();
+  }
+  function buildMonthOptions() {
+    const select = document.getElementById('filterMonth');
+    select.innerHTML = '<option value="all">All Months</option>' +
+      monthNames.map((name,i)=>`<option value="${String(i+1).padStart(2,'0')}">${name}</option>`).join('');
+    select.value = String(new Date().getMonth()+1).padStart(2,'0');
+  }
+  function buildYearOptions() {
+    const select = document.getElementById('filterYear');
+    const years = new Set([new Date().getFullYear(), ...records.map(r=>Number(r.date.slice(0,4)))]);
+    const sorted = [...years].filter(Number.isFinite).sort((a,b)=>b-a);
+    select.innerHTML = sorted.map(y=>`<option value="${y}">${y}</option>`).join('');
+    select.value = String(new Date().getFullYear());
+  }
+  function saveRates() {
+    const dayRate = Math.max(0, Number(document.getElementById('dayRate').value) || 0);
+    const otRate = Math.max(0, Number(document.getElementById('otRate').value) || 0);
+    rates = {dayRate, otRate, paidOff:document.getElementById('paidOff').checked};
+    localStorage.setItem('attendanceRates', JSON.stringify(rates));
+    renderTable();
+    alert('Rates save ho gaye.');
+  }
+  function updateDay() {
+    const date = document.getElementById('date').value;
+    document.getElementById('day').value = date ? getDayName(date) : '';
+  }
+  function toggleOT() {
+    const absent = document.getElementById('status').value === 'Absent';
+    const ot = document.getElementById('ot');
+    if (absent) ot.value = 0;
+    ot.disabled = absent;
+  }
+  function addRecord() {
+    const date = document.getElementById('date').value;
+    const status = document.getElementById('status').value;
+    const ot = Math.max(0, Number(document.getElementById('ot').value) || 0);
+    if (!date) { alert('Kripya date select karein.'); return; }
+    if (status === 'Absent' && ot > 0) { alert('Absent day par OT nahi joda ja sakta.'); return; }
+    const record = {date, day:getDayName(date), status, ot};
+    const index = records.findIndex(r=>r.date === date);
+    if (index >= 0) records[index] = record;
+    else records.push(record);
+    records.sort((a,b)=>b.date.localeCompare(a.date));
+    persistRecords();
+    buildYearOptions();
+    renderTable();
+    document.getElementById('ot').value = 0;
+    alert('Attendance save ho gayi.');
+  }
+  function deleteRecord(date) {
+    if (!confirm('Kya aap is attendance entry ko delete karna chahte hain?')) return;
+    records = records.filter(r=>r.date !== date);
+    persistRecords();
+    buildYearOptions();
+    renderTable();
+  }
+  function isSunday(rec) {
+    return getDayName(rec.date) === 'Sunday';
+  }
+  // Har din ke OT hours 2x count honge (Sunday ho ya weekday).
+  function getPayableOTHours(rec) {
+    const enteredHours = Number(rec.ot) || 0;
+    return enteredHours * 2;
+  }
+  function calculateDayEarning(rec) {
+    let base = 0;
+    if (rec.status === 'Present') base = rates.dayRate * (isSunday(rec) ? 2 : 1);
+    else if (rec.status === 'Weekly Off' && rates.paidOff) base = rates.dayRate;
+    return base + getPayableOTHours(rec) * rates.otRate;
+  }
+  function getFilteredRecords() {
+    const month = document.getElementById('filterMonth').value;
+    const year = document.getElementById('filterYear').value;
+    return records.filter(r => r.date.slice(0,4) === year && (month === 'all' || r.date.slice(5,7) === month));
+  }
+  function renderTable() {
+    const filtered = getFilteredRecords();
+    const tbody = document.getElementById('recordList');
+    tbody.innerHTML = '';
+    let presentCount = 0, offCount = 0, otSum = 0;
+    let basicSalaryTotal = 0, totalOTEarnings = 0;
+    if (!filtered.length) {
+      tbody.innerHTML = '<tr><td colspan="8" class="empty">Is month/year ka record abhi nahi hai.</td></tr>';
+    }
+    filtered.forEach(rec => {
+      if (rec.status === 'Present') presentCount += isSunday(rec) ? 2 : 1;
+      if (rec.status === 'Weekly Off') offCount++;
+      const payableOTHours = getPayableOTHours(rec);
+      otSum += payableOTHours;
+      const otEarning = payableOTHours * rates.otRate;
+      // Basic pay includes Sunday double rate and paid weekly-off rules.
+      const totalDayEarning = calculateDayEarning(rec);
+      const basicEarning = totalDayEarning - otEarning;
+      basicSalaryTotal += basicEarning;
+      totalOTEarnings += otEarning;
+      const cls = rec.status === 'Present' ? 'present' : rec.status === 'Weekly Off' ? 'off' : 'absent';
+      const statusLabel = rec.status === 'Present' && isSunday(rec) ? 'Present (2x)' : rec.status;
+      const tr = document.createElement('tr');
+      [rec.date, getDayName(rec.date), statusLabel, String(payableOTHours), money(basicEarning), money(otEarning), money(totalDayEarning)].forEach((value,i)=>{
+        const td = document.createElement('td');
+        td.textContent = value;
+        if (i===2) td.className = cls;
+        if (i>=4) td.style.fontWeight = '750';
+        tr.appendChild(td);
+      });
+      const action = document.createElement('td');
+      const del = document.createElement('button');
+      del.className = 'delete'; del.type = 'button'; del.textContent = 'Delete';
+      del.addEventListener('click', ()=>deleteRecord(rec.date));
+      action.appendChild(del); tr.appendChild(action); tbody.appendChild(tr);
+    });
+    document.getElementById('totalPresent').textContent = presentCount;
+    document.getElementById('totalOff').textContent = offCount;
+    document.getElementById('totalOT').textContent = Number(otSum.toFixed(2));
+    // Monthly total = basic salary + OT salary. OT is shown separately in the table.
+    const totalSalary = basicSalaryTotal + totalOTEarnings;
+    document.getElementById('basicSalary').textContent = money(basicSalaryTotal);
+    document.getElementById('otEarnings').textContent = money(totalOTEarnings);
+    document.getElementById('totalSalary').textContent = money(totalSalary);
+  }
+  function csvCell(value) {
+    const s = String(value ?? '');
+    return '"' + s.replace(/"/g,'""') + '"';
+  }
+  function exportCSV() {
+    const filtered = getFilteredRecords();
+    if (!filtered.length) { alert('Download karne ke liye selected month/year ka data nahi hai.'); return; }
+    const rows = [['Date','Day','Status','OT Hours','Basic Earning (INR)','OT Earning (INR)','Total Day Earning (INR)']];
+    filtered.forEach(r=>{
+      const payableOTHours = getPayableOTHours(r);
+      const otPay = payableOTHours * rates.otRate;
+      const totalPay = calculateDayEarning(r);
+      rows.push([
+        r.date,
+        getDayName(r.date),
+        r.status,
+        payableOTHours,
+        (totalPay - otPay).toFixed(2),
+        otPay.toFixed(2),
+        totalPay.toFixed(2)
+      ]);
+    });
+    const csv = '\uFEFF' + rows.map(row=>row.map(csvCell).join(',')).join('\r\n');
+    const blob = new Blob([csv],{type:'text/csv;charset=utf-8;'});
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = 'Dharmendra_Attendance_Salary.csv';
+    document.body.appendChild(a); a.click(); a.remove();
+    URL.revokeObjectURL(url);
+  }
+
+  document.getElementById('saveRatesBtn').addEventListener('click',saveRates);
+  document.getElementById('paidOff').addEventListener('change',saveRates);
+  document.getElementById('date').addEventListener('change',updateDay);
+  document.getElementById('status').addEventListener('change',toggleOT);
+  document.getElementById('saveEntryBtn').addEventListener('click',addRecord);
+  document.getElementById('exportBtn').addEventListener('click',exportCSV);
+  document.getElementById('filterMonth').addEventListener('change',renderTable);
+  document.getElementById('filterYear').addEventListener('change',renderTable);
+  init();
+
+  if ("serviceWorker" in navigator && (location.protocol === "https:" || location.hostname === "localhost")) {
+    window.addEventListener("load", () => {
+      navigator.serviceWorker.register("./sw.js").catch(err => console.warn("Service worker registration failed:", err));
+    });
+  }
+</script>
+</body>
+</html>
